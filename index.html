@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>特許中間対応 AI アシスタント</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;600;700&family=Noto+Sans+JP:wght@300;400;500&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1a1410;
+    --paper: #f7f3ee;
+    --aged: #e8e0d4;
+    --rust: #c0392b;
+    --gold: #b8860b;
+    --deep: #2c1810;
+    --muted: #7a6e64;
+    --accent: #8b1a1a;
+    --surface: #ede8e0;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    background-image: 
+      radial-gradient(ellipse at 20% 50%, rgba(192,57,43,0.04) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 20%, rgba(184,134,11,0.06) 0%, transparent 50%),
+      url("data:image/svg+xml,%3Csvg width='100' height='100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  }
+
+  header {
+    border-bottom: 2px solid var(--ink);
+    padding: 24px 40px;
+    display: flex;
+    align-items: baseline;
+    gap: 20px;
+    background: var(--deep);
+    color: var(--paper);
+  }
+
+  .header-title {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+
+  .header-sub {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--aged);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  .header-badge {
+    margin-left: auto;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    border: 1px solid var(--rust);
+    color: var(--rust);
+    padding: 4px 10px;
+    letter-spacing: 0.1em;
+  }
+
+  .main {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 40px 40px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 40px;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid #c8bfb0;
+    padding: 32px;
+    position: relative;
+  }
+
+  .panel::before {
+    content: '';
+    position: absolute;
+    top: 4px; left: 4px; right: -4px; bottom: -4px;
+    border: 1px solid #c8bfb0;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  .panel-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--aged);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-label .num {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--aged);
+    font-family: 'Space Mono', monospace;
+    line-height: 1;
+  }
+
+  .section-title {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 12px;
+    color: var(--deep);
+  }
+
+  label {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+    font-weight: 500;
+  }
+
+  select, textarea, input[type="text"] {
+    width: 100%;
+    background: var(--paper);
+    border: 1px solid #c8bfb0;
+    color: var(--ink);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 0.85rem;
+    padding: 10px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+    appearance: none;
+  }
+
+  select:focus, textarea:focus, input:focus {
+    border-color: var(--accent);
+  }
+
+  textarea {
+    resize: vertical;
+    line-height: 1.7;
+  }
+
+  .form-group {
+    margin-bottom: 20px;
+  }
+
+  .tab-bar {
+    display: flex;
+    gap: 0;
+    margin-bottom: 16px;
+    border-bottom: 1px solid #c8bfb0;
+  }
+
+  .tab-btn {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    padding: 8px 16px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: var(--muted);
+    transition: all 0.2s;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+  }
+
+  .tab-btn.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  .pdf-drop {
+    border: 2px dashed #c8bfb0;
+    padding: 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--paper);
+  }
+
+  .pdf-drop:hover, .pdf-drop.dragover {
+    border-color: var(--accent);
+    background: rgba(139,26,26,0.03);
+  }
+
+  .pdf-drop-icon { font-size: 2rem; margin-bottom: 8px; opacity: 0.4; }
+  .pdf-drop p { font-size: 0.8rem; color: var(--muted); }
+  .pdf-drop strong { color: var(--accent); }
+
+  #pdf-upload { display: none; }
+
+  .pdf-status {
+    margin-top: 12px;
+    font-size: 0.8rem;
+    color: var(--gold);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .btn-generate {
+    width: 100%;
+    padding: 16px;
+    background: var(--deep);
+    color: var(--paper);
+    border: none;
+    font-family: 'Noto Serif JP', serif;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 8px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-generate:hover {
+    background: var(--accent);
+  }
+
+  .btn-generate:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .btn-generate .btn-loading {
+    display: none;
+  }
+
+  .btn-generate.loading .btn-text { display: none; }
+  .btn-generate.loading .btn-loading { display: inline; }
+
+  .output-panel {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+
+  .output-box {
+    background: var(--paper);
+    border: 1px solid #c8bfb0;
+    padding: 28px;
+    min-height: 500px;
+    font-family: 'Noto Serif JP', serif;
+    font-size: 0.88rem;
+    line-height: 1.9;
+    white-space: pre-wrap;
+    color: var(--ink);
+    overflow-y: auto;
+    max-height: 70vh;
+  }
+
+  .output-box:empty::before {
+    content: "拒絶理由を入力して「意見書を生成」ボタンを押してください。\n\n生成された意見書はここに表示されます。";
+    color: var(--muted);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 0.85rem;
+    white-space: pre-wrap;
+  }
+
+  .output-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .btn-copy, .btn-download {
+    flex: 1;
+    padding: 10px;
+    background: transparent;
+    border: 1px solid #c8bfb0;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    color: var(--muted);
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .btn-copy:hover, .btn-download:hover {
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+
+  .streaming-cursor::after {
+    content: '▌';
+    animation: blink 0.7s infinite;
+    color: var(--accent);
+  }
+
+  @keyframes blink {
+    0%, 50% { opacity: 1; }
+    51%, 100% { opacity: 0; }
+  }
+
+  .rejection-type-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+
+  .chip {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    padding: 4px 10px;
+    border: 1px solid #c8bfb0;
+    cursor: pointer;
+    background: var(--paper);
+    color: var(--muted);
+    transition: all 0.2s;
+    letter-spacing: 0.05em;
+  }
+
+  .chip.selected {
+    background: var(--deep);
+    color: var(--paper);
+    border-color: var(--deep);
+  }
+
+  .divider {
+    grid-column: 1 / -1;
+    border: none;
+    border-top: 1px solid var(--aged);
+    margin: 0;
+  }
+
+  .status-bar {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    margin-top: 12px;
+  }
+
+  .status-bar span {
+    color: var(--gold);
+  }
+
+  .api-key-bar {
+    background: #1a0f0a;
+    border-bottom: 1px solid #3a2a20;
+    padding: 10px 40px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .api-key-bar label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--aged);
+    letter-spacing: 0.15em;
+    white-space: nowrap;
+  }
+  .api-key-bar input {
+    flex: 1;
+    max-width: 380px;
+    background: #2c1810;
+    border: 1px solid #4a3020;
+    color: var(--aged);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    padding: 6px 12px;
+    outline: none;
+    letter-spacing: 0.05em;
+  }
+  .api-key-bar input:focus { border-color: var(--rust); }
+  .api-key-bar input::placeholder { color: #5a4a40; }
+  .api-key-bar a {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--gold);
+    text-decoration: none;
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+  }
+  .api-key-bar a:hover { color: var(--paper); }
+  .api-key-status {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+  }
+  .api-key-status.ok { color: #6aaa6a; }
+  .api-key-status.ng { color: var(--rust); }
+
+  .fetch-mode-toggle {
+    display: flex;
+    gap: 0;
+    border: 1px solid #c8bfb0;
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .fetch-mode-btn {
+    flex: 1;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.08em;
+    padding: 9px 8px;
+    background: var(--paper);
+    border: none;
+    cursor: pointer;
+    color: var(--muted);
+    transition: all 0.2s;
+    text-align: center;
+    line-height: 1.4;
+  }
+  .fetch-mode-btn.active {
+    background: var(--deep);
+    color: var(--paper);
+  }
+  .fetch-mode-btn:not(:last-child) {
+    border-right: 1px solid #c8bfb0;
+  }
+
+  .ref-file-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--paper);
+    border: 1px solid #c8bfb0;
+    padding: 8px 12px;
+    margin-bottom: 6px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--ink);
+  }
+  .ref-file-item span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ref-file-item button { background: none; border: none; cursor: pointer; color: var(--muted); font-size: 1rem; padding: 0 4px; }
+  .ref-file-item button:hover { color: var(--accent); }
+
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; }
+    .output-panel { grid-column: 1; grid-row: auto; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="header-title">特許中間対応 AIアシスタント</div>
+    <div class="header-sub">Patent Office Action Response Generator</div>
+  </div>
+  <div class="header-badge">POWERED BY CLAUDE</div>
+</header>
+<div class="api-key-bar">
+  <label>API KEY</label>
+  <input type="password" id="api-key-input" placeholder="sk-ant-api03-... （Anthropic APIキーを入力）" autocomplete="off">
+  <span class="api-key-status" id="api-key-status"></span>
+  <a href="https://console.anthropic.com/settings/keys" target="_blank">キーを取得 ↗</a>
+</div>
+
+
+<div class="main">
+
+  <!-- 左パネル：入力 -->
+  <div class="panel">
+    <div class="panel-label"><span class="num">01</span> 拒絶理由の入力</div>
+
+    <div class="form-group">
+      <label>拒絶理由の種類</label>
+      <div class="rejection-type-chips">
+        <div class="chip selected" data-type="29-1">新規性（29条1項）</div>
+        <div class="chip" data-type="29-2">進歩性（29条2項）</div>
+        <div class="chip" data-type="36">記載要件（36条）</div>
+        <div class="chip" data-type="other">その他</div>
+      </div>
+    </div>
+
+    <div class="tab-bar">
+      <button class="tab-btn active" data-tab="text">テキスト入力</button>
+      <button class="tab-btn" data-tab="pdf">PDF アップロード</button>
+    </div>
+    <div id="auto-detect-notice" style="display:none; font-size:0.78rem; color:var(--gold); font-family:'Space Mono',monospace; margin-bottom:14px; padding:8px 12px; border:1px solid var(--gold); background:rgba(184,134,11,0.05);">
+      ✦ 拒絶理由の種類はPDFから自動検出します
+    </div>
+
+    <div class="tab-content active" id="tab-text">
+      <div class="form-group">
+        <label>拒絶理由通知書の内容</label>
+        <textarea id="rejection-text" rows="10" placeholder="拒絶理由通知書の内容をここに貼り付けてください。
+
+例：
+理由：特許法第29条第2項
+請求項1に係る発明は、引用文献1（特開〇〇〇〇-〇〇〇〇〇〇）に記載された発明及び引用文献2（特開〇〇〇〇-〇〇〇〇〇〇）に記載された事項に基いて、当業者が容易に発明をすることができたものであるから..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>出願発明の概要（任意）</label>
+        <textarea id="invention-summary" rows="4" placeholder="発明の特徴や技術的効果を入力すると、より精度の高い意見書が生成されます。"></textarea>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-pdf">
+      <div class="pdf-drop" id="pdf-drop">
+        <div class="pdf-drop-icon">📄</div>
+        <p><strong>クリックまたはドラッグ＆ドロップ</strong></p>
+        <p style="margin-top:6px">拒絶理由通知書のPDFをアップロード</p>
+        <input type="file" id="pdf-upload" accept=".pdf">
+      </div>
+      <div id="pdf-file-info" style="display:none; margin-top:12px; background:var(--paper); border:1px solid #c8bfb0; padding:10px 14px; align-items:center; gap:10px;">
+        <span style="font-size:1.1rem;">📄</span>
+        <span id="pdf-filename" style="font-family:'Space Mono',monospace; font-size:0.75rem; color:var(--ink); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+        <button id="btn-pdf-remove" title="PDFを削除" style="background:none; border:none; cursor:pointer; color:var(--muted); font-size:1.1rem; padding:2px 6px; line-height:1;">✕</button>
+      </div>
+      <div class="pdf-status" id="pdf-status"></div>
+      <div class="form-group" style="margin-top:16px">
+        <label>発明の概要（任意）</label>
+        <textarea id="invention-summary-pdf" rows="4" placeholder="発明の特徴や技術的効果を入力すると、より精度の高い意見書が生成されます。"></textarea>
+      </div>
+    </div>
+
+    <div class="form-group" style="margin-top:16px">
+      <label>引用文献の取得方法</label>
+      <div class="fetch-mode-toggle">
+        <button class="fetch-mode-btn active" data-mode="auto">🔍 自動取得</button>
+        <button class="fetch-mode-btn" data-mode="upload">📎 手動アップロード</button>
+      </div>
+      <div id="ref-upload-area" style="display:none;">
+        <div class="pdf-drop" id="ref-drop" style="padding:20px;">
+          <div class="pdf-drop-icon" style="font-size:1.4rem;">📎</div>
+          <p><strong>引用文献PDFをアップロード</strong></p>
+          <p style="margin-top:4px">複数ファイル可（J-PlatPat / Google Patentsからダウンロード）</p>
+          <input type="file" id="ref-upload" accept=".pdf" multiple>
+        </div>
+        <div id="ref-file-list" style="margin-top:8px;"></div>
+      </div>
+    </div>
+
+    <div class="form-group" style="margin-top:8px">
+      <label>出力スタイル</label>
+      <select id="style">
+        <option value="standard">標準（正式な意見書形式）</option>
+        <option value="aggressive">積極的反論（差異を強調）</option>
+        <option value="amendment">補正提案込み（クレーム補正案を含む）</option>
+      </select>
+    </div>
+
+    <button class="btn-generate" id="btn-generate">
+      <span class="btn-text">意見書を生成する</span>
+      <span class="btn-loading">生成中...</span>
+    </button>
+
+    <div class="status-bar" id="status-bar"></div>
+  </div>
+
+  <!-- 右パネル：出力 -->
+  <div class="panel output-panel">
+    <div class="panel-label"><span class="num">02</span> 生成された意見書</div>
+    <div class="output-box" id="output-box"></div>
+    <div class="output-actions">
+      <button class="btn-copy" id="btn-copy">📋 コピー</button>
+      <button class="btn-download" id="btn-download">💾 テキスト保存</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// APIキー管理
+let userApiKey = '';
+const apiKeyInput = document.getElementById('api-key-input');
+const apiKeyStatus = document.getElementById('api-key-status');
+
+// localStorageから読み込み（任意）
+const savedKey = localStorage.getItem('anthropic_api_key');
+if (savedKey) { apiKeyInput.value = savedKey; userApiKey = savedKey; updateKeyStatus(); }
+
+apiKeyInput.addEventListener('input', () => {
+  userApiKey = apiKeyInput.value.trim();
+  updateKeyStatus();
+  if (userApiKey) localStorage.setItem('anthropic_api_key', userApiKey);
+  else localStorage.removeItem('anthropic_api_key');
+});
+
+function updateKeyStatus() {
+  if (userApiKey.startsWith('sk-ant-')) {
+    apiKeyStatus.textContent = '✓ OK';
+    apiKeyStatus.className = 'api-key-status ok';
+  } else if (userApiKey.length > 0) {
+    apiKeyStatus.textContent = '✗ 形式違い';
+    apiKeyStatus.className = 'api-key-status ng';
+  } else {
+    apiKeyStatus.textContent = '';
+  }
+}
+
+// Tab switching
+document.querySelectorAll('.tab-btn').forEach(function(tabBtn) {
+  tabBtn.addEventListener('click', function() {
+    document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
+    document.querySelectorAll('.tab-content').forEach(function(c) { c.classList.remove('active'); });
+    tabBtn.classList.add('active');
+    document.getElementById('tab-' + tabBtn.getAttribute('data-tab')).classList.add('active');
+
+    const isPdf = tabBtn.getAttribute('data-tab') === 'pdf';
+    document.querySelector('.rejection-type-chips').closest('.form-group').style.display = isPdf ? 'none' : 'block';
+    document.getElementById('auto-detect-notice').style.display = isPdf ? 'block' : 'none';
+  });
+});
+
+// Chips
+let selectedTypes = ['29-1'];
+document.querySelectorAll('.chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    const type = chip.dataset.type;
+    if (chip.classList.contains('selected')) {
+      chip.classList.remove('selected');
+      selectedTypes = selectedTypes.filter(t => t !== type);
+    } else {
+      chip.classList.add('selected');
+      selectedTypes.push(type);
+    }
+  });
+});
+
+// PDF upload
+let pdfBase64 = null;
+
+const pdfDrop = document.getElementById('pdf-drop');
+const pdfUpload = document.getElementById('pdf-upload');
+const pdfStatus = document.getElementById('pdf-status');
+
+pdfDrop.addEventListener('click', () => pdfUpload.click());
+
+pdfDrop.addEventListener('dragover', e => {
+  e.preventDefault();
+  pdfDrop.classList.add('dragover');
+});
+
+pdfDrop.addEventListener('dragleave', () => pdfDrop.classList.remove('dragover'));
+
+pdfDrop.addEventListener('drop', e => {
+  e.preventDefault();
+  pdfDrop.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type === 'application/pdf') handlePdf(file);
+});
+
+pdfUpload.addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (file) handlePdf(file);
+});
+
+function handlePdf(file) {
+  pdfStatus.textContent = `読み込み中...`;
+  const reader = new FileReader();
+  reader.onload = e => {
+    pdfBase64 = e.target.result.split(',')[1];
+    pdfStatus.textContent = '';
+    // ファイル情報を表示、ドロップエリアを隠す
+    document.getElementById('pdf-filename').textContent = file.name;
+    document.getElementById('pdf-file-info').style.display = 'flex';
+    pdfDrop.style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+
+// PDF削除ボタン
+document.getElementById('btn-pdf-remove').addEventListener('click', () => {
+  pdfBase64 = null;
+  pdfUpload.value = '';
+  pdfStatus.textContent = '';
+  document.getElementById('pdf-file-info').style.display = 'none';
+  pdfDrop.style.display = 'block';
+});
+
+// 文献取得モード切替
+let fetchMode = 'auto';
+document.querySelectorAll('.fetch-mode-btn').forEach(function(modeBtn) {
+  modeBtn.addEventListener('click', function() {
+    document.querySelectorAll('.fetch-mode-btn').forEach(function(b) { b.classList.remove('active'); });
+    modeBtn.classList.add('active');
+    fetchMode = modeBtn.getAttribute('data-mode');
+    document.getElementById('ref-upload-area').style.display = fetchMode === 'upload' ? 'block' : 'none';
+  });
+});
+
+// 引用文献PDFアップロード（複数）
+let refFiles = []; // { name, base64 }[]
+
+const refDrop = document.getElementById('ref-drop');
+const refUpload = document.getElementById('ref-upload');
+
+refDrop.addEventListener('click', () => refUpload.click());
+refDrop.addEventListener('dragover', e => { e.preventDefault(); refDrop.classList.add('dragover'); });
+refDrop.addEventListener('dragleave', () => refDrop.classList.remove('dragover'));
+refDrop.addEventListener('drop', e => {
+  e.preventDefault(); refDrop.classList.remove('dragover');
+  [...e.dataTransfer.files].forEach(f => { if (f.type === 'application/pdf') addRefFile(f); });
+});
+refUpload.addEventListener('change', e => {
+  [...e.target.files].forEach(f => addRefFile(f));
+  refUpload.value = '';
+});
+
+function addRefFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    const base64 = e.target.result.split(',')[1];
+    refFiles.push({ name: file.name, base64 });
+    renderRefList();
+  };
+  reader.readAsDataURL(file);
+}
+
+function renderRefList() {
+  const list = document.getElementById('ref-file-list');
+  list.innerHTML = refFiles.map((f, i) => `
+    <div class="ref-file-item">
+      <span>📄 ${f.name}</span>
+      <button onclick="removeRefFile(${i})">✕</button>
+    </div>
+  `).join('');
+}
+
+function removeRefFile(i) {
+  refFiles.splice(i, 1);
+  renderRefList();
+}
+
+// Generate
+const btn = document.getElementById('btn-generate');
+const outputBox = document.getElementById('output-box');
+const statusBar = document.getElementById('status-bar');
+
+const typeLabels = {
+  '29-1': '新規性欠如（特許法第29条第1項）',
+  '29-2': '進歩性欠如（特許法第29条第2項）',
+  '36': '記載要件違反（特許法第36条）',
+  'other': 'その他の拒絶理由'
+};
+
+btn.addEventListener('click', async () => {
+  userApiKey = document.getElementById('api-key-input').value.trim();
+  if (!userApiKey) {
+    document.getElementById('status-bar').innerHTML = '<span style="color:var(--rust);">⚠ 画面上部にAnthropicのAPIキーを入力してください</span>';
+    return;
+  }
+  const activeTab = document.querySelector('.tab-btn.active').dataset.tab;
+  const rejectionText = document.getElementById('rejection-text').value.trim();
+  const inventionSummary = (activeTab === 'text'
+    ? document.getElementById('invention-summary')
+    : document.getElementById('invention-summary-pdf')).value.trim();
+  const style = document.getElementById('style').value;
+
+  if (activeTab === 'text' && !rejectionText) {
+    alert('拒絶理由の内容を入力してください。');
+    return;
+  }
+  if (activeTab === 'pdf' && !pdfBase64) {
+    alert('PDFをアップロードしてください。');
+    return;
+  }
+
+  btn.classList.add('loading');
+  btn.disabled = true;
+  outputBox.textContent = '';
+  outputBox.classList.remove('streaming-cursor');
+  statusBar.innerHTML = '<span>▶ STEP 1 / 3　— 文書番号を抽出中...</span>';
+
+  const stylePrompt = {
+    standard: '正式な意見書形式で、論理的かつ丁寧に反論してください。',
+    aggressive: '引用発明との差異を最大限に強調し、積極的に反論する意見書を作成してください。',
+    amendment: '意見書に加え、クレーム補正案（第1案・第2案）も提案してください。'
+  }[style];
+
+  // ── ヘルパー: リトライ付きfetch ──────────────────────────────
+  async function fetchWithRetry(body, onStatus, maxRetries = 4) {
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': userApiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify(body)
+      });
+      if (res.ok) return res.json();
+      const errText = await res.text();
+      if (res.status === 529 || res.status === 503 || res.status === 502 || res.status === 500) {
+        if (attempt < maxRetries) {
+          const wait = attempt * 8;
+          if (onStatus) onStatus(`⚠️ サーバー混雑中 — ${wait}秒後に再試行 (${attempt}/${maxRetries})...`);
+          await new Promise(r => setTimeout(r, wait * 1000));
+          continue;
+        }
+      }
+      throw new Error(`API ${res.status}: ${errText}`);
+    }
+  }
+
+  // ── ヘルパー: Anthropic API呼び出し ──────────────────────────
+  async function callClaude({ system, messages, tools, max_tokens = 2000, onStatus }) {
+    const body = { model: 'claude-sonnet-4-20250514', max_tokens, system, messages };
+    if (tools) body.tools = tools;
+    return fetchWithRetry(body, onStatus);
+  }
+
+  // ── ヘルパー: web_search付きAPI（単一呼び出し）────────────────
+  async function callClaudeWithSearch({ system, userContent, max_tokens = 4000, onStatus }) {
+    if (onStatus) onStatus('🔍 Google Patentsで文献を検索中...');
+    const body = {
+      model: 'claude-sonnet-4-20250514',
+      max_tokens,
+      system,
+      messages: [{ role: 'user', content: userContent }],
+      tools: [{ type: 'web_search_20250305', name: 'web_search' }]
+    };
+    const data = await fetchWithRetry(body, onStatus);
+    return data.content.filter(b => b.type === 'text').map(b => b.text).join('');
+  }
+
+  try {
+    // ─────────────────────────────────────────────
+    // STEP 1: 出願番号・引用文献番号を抽出
+    // ─────────────────────────────────────────────
+    const extractUserContent = [];
+    if (activeTab === 'pdf' && pdfBase64) {
+      extractUserContent.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdfBase64 } });
+      extractUserContent.push({ type: 'text', text: '上記の拒絶理由通知書から、以下の情報をJSON形式のみで返してください（説明不要）：\n{"application_number": "特願XXXX-XXXXXX", "cited_refs": ["特開XXXX-XXXXXX", ...], "rejection_types": ["29条2項", ...]}' });
+    } else {
+      extractUserContent.push({ type: 'text', text: `以下の拒絶理由通知書から、以下の情報をJSON形式のみで返してください（説明不要）：\n{"application_number": "特願XXXX-XXXXXX", "cited_refs": ["特開XXXX-XXXXXX", ...], "rejection_types": ["29条2項", ...]}\n\n【拒絶理由通知書】\n${rejectionText}` });
+    }
+
+    const extractData = await callClaude({
+      system: 'ユーザーの指示に従い、JSON形式のみで返答してください。マークダウン不要。',
+      messages: [{ role: 'user', content: extractUserContent }],
+      max_tokens: 500,
+      onStatus: (msg) => { statusBar.innerHTML = `<span>${msg}</span>`; }
+    });
+
+    let extracted = { application_number: '', cited_refs: [], rejection_types: [] };
+    try {
+      const raw = extractData.content.filter(b => b.type === 'text').map(b => b.text).join('');
+      const jsonStr = raw.replace(/```json|```/g, '').trim();
+      extracted = JSON.parse(jsonStr);
+    } catch (e) { /* パース失敗は無視して続行 */ }
+
+    // ─────────────────────────────────────────────
+    // STEP 2: 引用文献を取得（モードで分岐）
+    // ─────────────────────────────────────────────
+    statusBar.innerHTML = `<span>▶ STEP 2 / 3　— 特許文献を取得中...</span>`;
+
+    let fetchedDocs = '';
+    let refDocContents = []; // PDFアップロードモード用
+
+    if (fetchMode === 'upload' && refFiles.length > 0) {
+      // ── 手動アップロードモード: PDFをそのままClaudeに渡す ──
+      statusBar.innerHTML = `<span>▶ STEP 2 / 3　— アップロード済み文献を読み込み中 (${refFiles.length}件)...</span>`;
+      // PDFドキュメントとしてSTEP3に直接渡すためリストに格納
+      refDocContents = refFiles.map(f => ({
+        type: 'document',
+        source: { type: 'base64', media_type: 'application/pdf', data: f.base64 },
+        title: f.name
+      }));
+      fetchedDocs = `手動アップロードされた引用文献 ${refFiles.length} 件を直接参照してください。`;
+
+    } else if (fetchMode === 'auto') {
+      // ── 自動取得モード: web_searchでGoogle Patentsから取得 ──
+      const allRefs = extracted.cited_refs || [];
+      if (extracted.application_number) allRefs.unshift(`本願: ${extracted.application_number}`);
+
+      if (allRefs.length > 0) {
+        const refList = allRefs.join(', ');
+        const fetchSystem = `あなたは特許調査AIです。web_searchを使って特許文献の内容を取得してください。
+検索はGoogle Patents（patents.google.com）を使ってください。
+日本特許番号「特開XXXX-XXXXXX」は「JP XXXXXXXXA」形式でも検索できます。
+各文献について、発明の名称、出願人、特許請求の範囲（請求項1）、発明の詳細な説明の要点を取得してください。
+最終的に取得できた情報をすべて日本語でまとめてください。`;
+
+        const fetchUserContent = [{ type: 'text', text: `以下の特許文献の内容をweb_searchで取得してまとめてください：${refList}
+
+各文献についてGoogle Patentsで検索し、発明の名称・請求項・技術的特徴を取得してください。` }];
+
+        try {
+          fetchedDocs = await callClaudeWithSearch({
+            system: fetchSystem,
+            userContent: fetchUserContent,
+            max_tokens: 3000,
+            onStatus: (msg) => { statusBar.innerHTML = `<span>${msg}</span>`; }
+          });
+        } catch (e) {
+          fetchedDocs = '（文献の自動取得に失敗しました。入力内容のみで意見書を生成します）';
+        }
+      }
+    }
+
+    // ─────────────────────────────────────────────
+    // STEP 3: 意見書生成
+    // ─────────────────────────────────────────────
+    statusBar.innerHTML = `<span>▶ STEP 3 / 3　— 意見書を生成中...</span>`;
+
+    const opinionSystem = `あなたは日本の特許実務に精通した弁理士AIアシスタントです。
+提供された情報（拒絶理由通知書・本願明細書・引用文献の内容）を詳細に分析し、説得力のある意見書を作成してください。
+
+意見書の形式：
+1. 意見書の冒頭（特許庁長官宛、件名、出願番号欄）
+2. 意見の内容
+   ・拒絶理由の要点の整理
+   ・引用文献との具体的な相違点の指摘（引用文献の内容を参照しながら）
+   ・本願発明の技術的特徴・効果の説明
+   ・各拒絶理由に対する反論
+3. 結論
+
+${stylePrompt}
+引用文献の具体的な記載内容と本願発明の相違点を明確に指摘してください。
+専門的かつ実務的な文体で記載してください。
+「#」「##」「*」「**」などのマークダウン記号は一切使用しないでください。見出しは「一．」「（一）」などの日本語形式で表現してください。`;
+
+    const opinionUserContent = [];
+
+    if (activeTab === 'pdf' && pdfBase64) {
+      opinionUserContent.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdfBase64 } });
+    }
+    // 手動アップロードされた引用文献PDFを追加
+    if (fetchMode === 'upload' && refDocContents.length > 0) {
+      refDocContents.forEach(doc => opinionUserContent.push(doc));
+      const uploadIntro = activeTab === 'pdf'
+        ? '最初のドキュメントが拒絶理由通知書、続くドキュメントが引用文献です。'
+        : '【拒絶理由通知書】\n' + rejectionText + '\n\n続くドキュメントが引用文献です。';
+      const uploadSummary = inventionSummary ? '\n\n【出願発明の概要】\n' + inventionSummary : '';
+      opinionUserContent.push({ type: 'text', text: uploadIntro + uploadSummary + '\n\n引用文献の具体的な記載内容と本願発明の相違点を明確に指摘した意見書を作成してください。' });
+    } else {
+      const baseIntro = activeTab === 'pdf'
+        ? '上記は拒絶理由通知書です。'
+        : '【拒絶理由通知書】\n' + rejectionText;
+      const baseSummary = inventionSummary ? '\n\n【出願発明の概要】\n' + inventionSummary : '';
+      const baseDocs = fetchedDocs ? '\n\n【取得した特許文献の内容】\n' + fetchedDocs : '';
+      opinionUserContent.push({ type: 'text', text: baseIntro + baseSummary + baseDocs + '\n\nこれらの情報をすべて踏まえて意見書を作成してください。' });
+    }
+
+    const opinionData = await callClaude({
+      system: opinionSystem,
+      messages: [{ role: 'user', content: opinionUserContent }],
+      max_tokens: 8192,
+      onStatus: (msg) => { statusBar.innerHTML = `<span>${msg}</span>`; }
+    });
+
+    const fullText = opinionData.content.filter(b => b.type === 'text').map(b => b.text).join('');
+    outputBox.textContent = fullText;
+    outputBox.scrollTop = 0;
+    statusBar.innerHTML = `<span>✓ 生成完了</span>　${fullText.length.toLocaleString()} 文字　（引用文献 ${(extracted.cited_refs || []).length} 件取得）`;
+
+  } catch (err) {
+    outputBox.textContent = `エラーが発生しました：${err.message}`;
+    statusBar.innerHTML = '';
+  } finally {
+    btn.classList.remove('loading');
+    btn.disabled = false;
+  }
+});
+
+// Copy
+document.getElementById('btn-copy').addEventListener('click', () => {
+  const text = outputBox.textContent;
+  if (!text) return;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('btn-copy');
+    btn.textContent = '✓ コピーしました';
+    setTimeout(() => btn.textContent = '📋 コピー', 2000);
+  });
+});
+
+// Download
+document.getElementById('btn-download').addEventListener('click', () => {
+  const text = outputBox.textContent;
+  if (!text) return;
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `意見書_${new Date().toISOString().slice(0,10)}.txt`;
+  a.click();
+});
+</script>
+</body>
+</html>
