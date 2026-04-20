@@ -806,8 +806,8 @@ btn.addEventListener('click', async () => {
   }
 
   // ── ヘルパー: Anthropic API呼び出し ──────────────────────────
-  async function callClaude({ system, messages, tools, max_tokens = 2000, onStatus }) {
-    const body = { model: 'claude-sonnet-4-20250514', max_tokens, system, messages };
+  async function callClaude({ system, messages, tools, max_tokens = 2000, onStatus, model = 'claude-sonnet-4-6' }) {
+    const body = { model, max_tokens, system, messages };
     if (tools) body.tools = tools;
     return fetchWithRetry(body, onStatus);
   }
@@ -816,7 +816,7 @@ btn.addEventListener('click', async () => {
   async function callClaudeWithSearch({ system, userContent, max_tokens = 4000, onStatus }) {
     if (onStatus) onStatus('🔍 Google Patentsで文献を検索中...');
     const body = {
-      model: 'claude-sonnet-4-20250514',
+      model: 'claude-sonnet-4-6',
       max_tokens,
       system,
       messages: [{ role: 'user', content: userContent }],
@@ -842,6 +842,7 @@ btn.addEventListener('click', async () => {
       system: 'ユーザーの指示に従い、JSON形式のみで返答してください。マークダウン不要。',
       messages: [{ role: 'user', content: extractUserContent }],
       max_tokens: 500,
+      model: 'claude-haiku-4-5-20251001',
       onStatus: (msg) => { statusBar.innerHTML = `<span>${msg}</span>`; }
     });
 
@@ -949,6 +950,7 @@ ${stylePrompt}
       system: opinionSystem,
       messages: [{ role: 'user', content: opinionUserContent }],
       max_tokens: 8192,
+      model: 'claude-opus-4-7',
       onStatus: (msg) => { statusBar.innerHTML = `<span>${msg}</span>`; }
     });
 
