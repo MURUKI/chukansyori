@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>特許中間対応 AI アシスタント</title>
+<title>特許実務 AI アシスタント</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;600;700&family=Noto+Sans+JP:wght@300;400;500&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -25,7 +25,7 @@
     background: var(--paper);
     color: var(--ink);
     min-height: 100vh;
-    background-image: 
+    background-image:
       radial-gradient(ellipse at 20% 50%, rgba(192,57,43,0.04) 0%, transparent 50%),
       radial-gradient(ellipse at 80% 20%, rgba(184,134,11,0.06) 0%, transparent 50%),
       url("data:image/svg+xml,%3Csvg width='100' height='100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
@@ -65,6 +65,46 @@
     padding: 4px 10px;
     letter-spacing: 0.1em;
   }
+
+  .mode-bar {
+    display: flex;
+    justify-content: center;
+    gap: 0;
+    background: var(--surface);
+    border-bottom: 1px solid #c8bfb0;
+  }
+
+  .mode-btn {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    padding: 14px 40px;
+    background: transparent;
+    border: none;
+    border-bottom: 3px solid transparent;
+    cursor: pointer;
+    color: var(--muted);
+    transition: all 0.2s;
+  }
+
+  .mode-btn.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  .mode-btn .mode-sub {
+    display: block;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    font-weight: 400;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+
+  .mode-section { display: none; }
+  .mode-section.active { display: block; }
 
   .main {
     max-width: 1200px;
@@ -111,14 +151,6 @@
     color: var(--aged);
     font-family: 'Space Mono', monospace;
     line-height: 1;
-  }
-
-  .section-title {
-    font-family: 'Noto Serif JP', serif;
-    font-size: 1rem;
-    font-weight: 600;
-    margin-bottom: 12px;
-    color: var(--deep);
   }
 
   label {
@@ -264,7 +296,7 @@
   }
 
   .output-box:empty::before {
-    content: "拒絶理由を入力して「意見書を生成」ボタンを押してください。\n\n生成された意見書はここに表示されます。";
+    content: attr(data-placeholder);
     color: var(--muted);
     font-family: 'Noto Sans JP', sans-serif;
     font-size: 0.85rem;
@@ -296,17 +328,6 @@
     color: var(--ink);
   }
 
-  .streaming-cursor::after {
-    content: '▌';
-    animation: blink 0.7s infinite;
-    color: var(--accent);
-  }
-
-  @keyframes blink {
-    0%, 50% { opacity: 1; }
-    51%, 100% { opacity: 0; }
-  }
-
   .rejection-type-chips {
     display: flex;
     flex-wrap: wrap;
@@ -332,23 +353,35 @@
     border-color: var(--deep);
   }
 
-  .divider {
-    grid-column: 1 / -1;
-    border: none;
-    border-top: 1px solid var(--aged);
-    margin: 0;
-  }
-
   .status-bar {
     font-family: 'Space Mono', monospace;
     font-size: 0.65rem;
     color: var(--muted);
     letter-spacing: 0.1em;
     margin-top: 12px;
+    line-height: 1.8;
   }
 
   .status-bar span {
     color: var(--gold);
+  }
+
+  .step-tracker {
+    display: flex;
+    gap: 4px;
+    margin-top: 10px;
+  }
+  .step-dot {
+    flex: 1;
+    height: 4px;
+    background: var(--aged);
+    transition: background 0.3s;
+  }
+  .step-dot.done { background: var(--gold); }
+  .step-dot.active { background: var(--accent); animation: pulse 1.2s infinite; }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
   }
 
   .api-key-bar {
@@ -365,6 +398,7 @@
     color: var(--aged);
     letter-spacing: 0.15em;
     white-space: nowrap;
+    margin-bottom: 0;
   }
   .api-key-bar input {
     flex: 1;
@@ -442,6 +476,103 @@
   .ref-file-item button { background: none; border: none; cursor: pointer; color: var(--muted); font-size: 1rem; padding: 0 4px; }
   .ref-file-item button:hover { color: var(--accent); }
 
+  /* ── 明細書作成モード：チャットUI ───────────────── */
+  .chat-box {
+    background: var(--paper);
+    border: 1px solid #c8bfb0;
+    height: 440px;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .chat-msg {
+    max-width: 88%;
+    padding: 12px 16px;
+    font-size: 0.85rem;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .chat-msg.assistant {
+    align-self: flex-start;
+    background: var(--surface);
+    border: 1px solid #c8bfb0;
+    border-left: 3px solid var(--accent);
+  }
+
+  .chat-msg.user {
+    align-self: flex-end;
+    background: var(--deep);
+    color: var(--paper);
+  }
+
+  .chat-msg.thinking {
+    align-self: flex-start;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    background: transparent;
+    border: none;
+  }
+
+  .chat-input-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+    align-items: flex-end;
+  }
+
+  .chat-input-row textarea {
+    flex: 1;
+    min-height: 60px;
+  }
+
+  .btn-send {
+    padding: 12px 24px;
+    background: var(--deep);
+    color: var(--paper);
+    border: none;
+    font-family: 'Noto Serif JP', serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+    white-space: nowrap;
+  }
+  .btn-send:hover { background: var(--accent); }
+  .btn-send:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .interview-progress {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .topic-chip {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    padding: 3px 8px;
+    border: 1px solid #c8bfb0;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+    background: var(--paper);
+  }
+  .topic-chip.covered {
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+
+  .divider {
+    grid-column: 1 / -1;
+    border: none;
+    border-top: 1px solid var(--aged);
+    margin: 0;
+  }
+
   @media (max-width: 900px) {
     .main { grid-template-columns: 1fr; }
     .output-panel { grid-column: 1; grid-row: auto; }
@@ -452,8 +583,8 @@
 
 <header>
   <div>
-    <div class="header-title">特許中間対応 AIアシスタント</div>
-    <div class="header-sub">Patent Office Action Response Generator</div>
+    <div class="header-title">特許実務 AIアシスタント</div>
+    <div class="header-sub">Patent Prosecution AI Suite</div>
   </div>
   <div class="header-badge">POWERED BY CLAUDE</div>
 </header>
@@ -464,7 +595,13 @@
   <a href="https://console.anthropic.com/settings/keys" target="_blank">キーを取得 ↗</a>
 </div>
 
+<div class="mode-bar">
+  <button class="mode-btn active" data-mode="oa">中間対応<span class="mode-sub">Office Action Response</span></button>
+  <button class="mode-btn" data-mode="spec">明細書作成<span class="mode-sub">Specification Drafting</span></button>
+</div>
 
+<!-- ═══════════════════════ 中間対応モード ═══════════════════════ -->
+<div class="mode-section active" id="mode-oa">
 <div class="main">
 
   <!-- 左パネル：入力 -->
@@ -472,11 +609,14 @@
     <div class="panel-label"><span class="num">01</span> 拒絶理由の入力</div>
 
     <div class="form-group">
-      <label>拒絶理由の種類</label>
+      <label>拒絶理由の種類（複数選択可）</label>
       <div class="rejection-type-chips">
         <div class="chip selected" data-type="29-1">新規性（29条1項）</div>
         <div class="chip" data-type="29-2">進歩性（29条2項）</div>
+        <div class="chip" data-type="29bis">拡大先願（29条の2）</div>
+        <div class="chip" data-type="39">先願（39条）</div>
         <div class="chip" data-type="36">記載要件（36条）</div>
+        <div class="chip" data-type="37">単一性（37条）</div>
         <div class="chip" data-type="other">その他</div>
       </div>
     </div>
@@ -499,8 +639,8 @@
 請求項1に係る発明は、引用文献1（特開〇〇〇〇-〇〇〇〇〇〇）に記載された発明及び引用文献2（特開〇〇〇〇-〇〇〇〇〇〇）に記載された事項に基いて、当業者が容易に発明をすることができたものであるから..."></textarea>
       </div>
       <div class="form-group">
-        <label>出願発明の概要（任意）</label>
-        <textarea id="invention-summary" rows="4" placeholder="発明の特徴や技術的効果を入力すると、より精度の高い意見書が生成されます。"></textarea>
+        <label>出願発明の概要・明細書の内容（推奨）</label>
+        <textarea id="invention-summary" rows="6" placeholder="本願の請求項・明細書の記載（特に補正の根拠となりうる実施形態の記載）を貼り付けると、新規事項を追加しない適法な補正案を提案できます。"></textarea>
       </div>
     </div>
 
@@ -518,8 +658,8 @@
       </div>
       <div class="pdf-status" id="pdf-status"></div>
       <div class="form-group" style="margin-top:16px">
-        <label>発明の概要（任意）</label>
-        <textarea id="invention-summary-pdf" rows="4" placeholder="発明の特徴や技術的効果を入力すると、より精度の高い意見書が生成されます。"></textarea>
+        <label>出願発明の概要・明細書の内容（推奨）</label>
+        <textarea id="invention-summary-pdf" rows="6" placeholder="本願の請求項・明細書の記載を貼り付けると、新規事項を追加しない適法な補正案を提案できます。"></textarea>
       </div>
     </div>
 
@@ -541,26 +681,40 @@
     </div>
 
     <div class="form-group" style="margin-top:8px">
-      <label>出力スタイル</label>
+      <label>応答方針</label>
       <select id="style">
-        <option value="standard">標準（正式な意見書形式）</option>
-        <option value="aggressive">積極的反論（差異を強調）</option>
-        <option value="amendment">補正提案込み（クレーム補正案を含む）</option>
+        <option value="robust">堅牢モード：意見書＋補正案（主位案・予備案）【推奨】</option>
+        <option value="single">意見書＋補正案（1案のみ）</option>
+        <option value="opinion-only">意見書のみ（補正なしで反論）</option>
       </select>
     </div>
 
     <button class="btn-generate" id="btn-generate">
-      <span class="btn-text">意見書を生成する</span>
+      <span class="btn-text">応答書面を生成する</span>
       <span class="btn-loading">生成中...</span>
     </button>
 
+    <div class="step-tracker" id="step-tracker" style="display:none;">
+      <div class="step-dot" data-step="1"></div>
+      <div class="step-dot" data-step="2"></div>
+      <div class="step-dot" data-step="3"></div>
+      <div class="step-dot" data-step="4"></div>
+      <div class="step-dot" data-step="5"></div>
+    </div>
     <div class="status-bar" id="status-bar"></div>
   </div>
 
   <!-- 右パネル：出力 -->
   <div class="panel output-panel">
-    <div class="panel-label"><span class="num">02</span> 生成された意見書</div>
-    <div class="output-box" id="output-box"></div>
+    <div class="panel-label"><span class="num">02</span> 生成された応答書面</div>
+    <div class="output-box" id="output-box" data-placeholder="拒絶理由を入力して「応答書面を生成」ボタンを押してください。
+
+生成プロセス（5ステップ）：
+1. 書誌情報・引用文献の抽出
+2. 引用文献の内容取得
+3. 応答書面の起案（分析・補正案・意見書）
+4. 審査官シミュレーション（弱点の洗い出し）
+5. 弱点を解消した最終版の作成"></div>
     <div class="output-actions">
       <button class="btn-copy" id="btn-copy">📋 コピー</button>
       <button class="btn-download" id="btn-download">💾 テキスト保存</button>
@@ -568,14 +722,65 @@
   </div>
 
 </div>
+</div>
+
+<!-- ═══════════════════════ 明細書作成モード ═══════════════════════ -->
+<div class="mode-section" id="mode-spec">
+<div class="main">
+
+  <!-- 左パネル：ヒアリング -->
+  <div class="panel">
+    <div class="panel-label"><span class="num">01</span> 発明ヒアリング</div>
+
+    <div class="interview-progress" id="interview-progress">
+      <span class="topic-chip" data-topic="overview">① 発明の概要</span>
+      <span class="topic-chip" data-topic="background">② 背景・従来技術</span>
+      <span class="topic-chip" data-topic="problem">③ 課題</span>
+      <span class="topic-chip" data-topic="solution">④ 解決手段・構成</span>
+      <span class="topic-chip" data-topic="effect">⑤ 効果</span>
+      <span class="topic-chip" data-topic="embodiment">⑥ 実施形態</span>
+      <span class="topic-chip" data-topic="variation">⑦ 変形例</span>
+    </div>
+
+    <div class="chat-box" id="chat-box"></div>
+
+    <div class="chat-input-row">
+      <textarea id="chat-input" rows="2" placeholder="質問への回答を入力してください（Ctrl+Enterで送信）"></textarea>
+      <button class="btn-send" id="btn-send">送信</button>
+    </div>
+
+    <button class="btn-generate" id="btn-spec-generate" disabled>
+      <span class="btn-text">明細書を生成する</span>
+      <span class="btn-loading">生成中...</span>
+    </button>
+    <div class="status-bar" id="spec-status-bar"></div>
+  </div>
+
+  <!-- 右パネル：出力 -->
+  <div class="panel output-panel">
+    <div class="panel-label"><span class="num">02</span> 生成された出願書類</div>
+    <div class="output-box" id="spec-output-box" data-placeholder="左のヒアリングでAIの質問に回答してください。
+
+十分な情報が集まると「明細書を生成する」ボタンが有効になり、以下の書類一式を生成します：
+
+・特許請求の範囲（独立項＋従属項）
+・明細書（発明の名称／技術分野／背景技術／課題／解決手段／効果／実施形態 等）
+・要約書"></div>
+    <div class="output-actions">
+      <button class="btn-copy" id="btn-spec-copy">📋 コピー</button>
+      <button class="btn-download" id="btn-spec-download">💾 テキスト保存</button>
+    </div>
+  </div>
+
+</div>
+</div>
 
 <script>
-// APIキー管理
+// ═══════════════════════ 共通：APIキー管理 ═══════════════════════
 let userApiKey = '';
 const apiKeyInput = document.getElementById('api-key-input');
 const apiKeyStatus = document.getElementById('api-key-status');
 
-// localStorageから読み込み（任意）
 const savedKey = localStorage.getItem('anthropic_api_key');
 if (savedKey) { apiKeyInput.value = savedKey; userApiKey = savedKey; updateKeyStatus(); }
 
@@ -598,11 +803,74 @@ function updateKeyStatus() {
   }
 }
 
+function requireApiKey(statusEl) {
+  userApiKey = apiKeyInput.value.trim();
+  if (!userApiKey) {
+    statusEl.innerHTML = '<span style="color:var(--rust);">⚠ 画面上部にAnthropicのAPIキーを入力してください</span>';
+    return false;
+  }
+  return true;
+}
+
+// ═══════════════════════ 共通：Anthropic API ═══════════════════════
+const MODELS = {
+  extract: 'claude-haiku-4-5-20251001', // 軽量な構造化抽出
+  search:  'claude-sonnet-4-6',          // web_searchによる文献取得
+  draft:   'claude-opus-4-7',            // 起案・審査官シミュレーション・最終化・明細書生成
+  chat:    'claude-sonnet-4-6'           // ヒアリング対話
+};
+
+async function fetchWithRetry(body, onStatus, maxRetries = 4) {
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': userApiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify(body)
+    });
+    if (res.ok) return res.json();
+    const errText = await res.text();
+    if ([529, 503, 502, 500, 429].includes(res.status) && attempt < maxRetries) {
+      const wait = attempt * 8;
+      if (onStatus) onStatus(`⚠️ サーバー混雑中 — ${wait}秒後に再試行 (${attempt}/${maxRetries})...`);
+      await new Promise(r => setTimeout(r, wait * 1000));
+      continue;
+    }
+    throw new Error(`API ${res.status}: ${errText}`);
+  }
+}
+
+async function callClaude({ model, system, messages, tools, max_tokens = 4000, onStatus }) {
+  const body = { model, max_tokens, system, messages };
+  if (tools) body.tools = tools;
+  const data = await fetchWithRetry(body, onStatus);
+  return data.content.filter(b => b.type === 'text').map(b => b.text).join('');
+}
+
+// ═══════════════════════ モード切替 ═══════════════════════
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.mode-section').forEach(s => s.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('mode-' + btn.dataset.mode).classList.add('active');
+    if (btn.dataset.mode === 'spec') initInterview();
+  });
+});
+
+// ═══════════════════════════════════════════════════════════
+//  中間対応モード
+// ═══════════════════════════════════════════════════════════
+
 // Tab switching
 document.querySelectorAll('.tab-btn').forEach(function(tabBtn) {
   tabBtn.addEventListener('click', function() {
     document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
-    document.querySelectorAll('.tab-content').forEach(function(c) { c.classList.remove('active'); });
+    document.querySelectorAll('#mode-oa .tab-content').forEach(function(c) { c.classList.remove('active'); });
     tabBtn.classList.add('active');
     document.getElementById('tab-' + tabBtn.getAttribute('data-tab')).classList.add('active');
 
@@ -635,21 +903,14 @@ const pdfUpload = document.getElementById('pdf-upload');
 const pdfStatus = document.getElementById('pdf-status');
 
 pdfDrop.addEventListener('click', () => pdfUpload.click());
-
-pdfDrop.addEventListener('dragover', e => {
-  e.preventDefault();
-  pdfDrop.classList.add('dragover');
-});
-
+pdfDrop.addEventListener('dragover', e => { e.preventDefault(); pdfDrop.classList.add('dragover'); });
 pdfDrop.addEventListener('dragleave', () => pdfDrop.classList.remove('dragover'));
-
 pdfDrop.addEventListener('drop', e => {
   e.preventDefault();
   pdfDrop.classList.remove('dragover');
   const file = e.dataTransfer.files[0];
   if (file && file.type === 'application/pdf') handlePdf(file);
 });
-
 pdfUpload.addEventListener('change', e => {
   const file = e.target.files[0];
   if (file) handlePdf(file);
@@ -661,7 +922,6 @@ function handlePdf(file) {
   reader.onload = e => {
     pdfBase64 = e.target.result.split(',')[1];
     pdfStatus.textContent = '';
-    // ファイル情報を表示、ドロップエリアを隠す
     document.getElementById('pdf-filename').textContent = file.name;
     document.getElementById('pdf-file-info').style.display = 'flex';
     pdfDrop.style.display = 'none';
@@ -669,7 +929,6 @@ function handlePdf(file) {
   reader.readAsDataURL(file);
 }
 
-// PDF削除ボタン
 document.getElementById('btn-pdf-remove').addEventListener('click', () => {
   pdfBase64 = null;
   pdfUpload.value = '';
@@ -690,7 +949,7 @@ document.querySelectorAll('.fetch-mode-btn').forEach(function(modeBtn) {
 });
 
 // 引用文献PDFアップロード（複数）
-let refFiles = []; // { name, base64 }[]
+let refFiles = [];
 
 const refDrop = document.getElementById('ref-drop');
 const refUpload = document.getElementById('ref-upload');
@@ -732,7 +991,19 @@ function removeRefFile(i) {
   renderRefList();
 }
 
-// Generate
+// ステップ表示
+function setStep(n, label) {
+  const tracker = document.getElementById('step-tracker');
+  tracker.style.display = 'flex';
+  tracker.querySelectorAll('.step-dot').forEach(dot => {
+    const s = Number(dot.dataset.step);
+    dot.classList.toggle('done', s < n);
+    dot.classList.toggle('active', s === n);
+  });
+  document.getElementById('status-bar').innerHTML = `<span>▶ STEP ${n} / 5　— ${label}</span>`;
+}
+
+// ═══════════ 応答書面 生成パイプライン（5ステップ）═══════════
 const btn = document.getElementById('btn-generate');
 const outputBox = document.getElementById('output-box');
 const statusBar = document.getElementById('status-bar');
@@ -740,17 +1011,17 @@ const statusBar = document.getElementById('status-bar');
 const typeLabels = {
   '29-1': '新規性欠如（特許法第29条第1項）',
   '29-2': '進歩性欠如（特許法第29条第2項）',
+  '29bis': '拡大先願（特許法第29条の2）',
+  '39': '先願（特許法第39条）',
   '36': '記載要件違反（特許法第36条）',
+  '37': '発明の単一性違反（特許法第37条）',
   'other': 'その他の拒絶理由'
 };
 
 btn.addEventListener('click', async () => {
-  userApiKey = document.getElementById('api-key-input').value.trim();
-  if (!userApiKey) {
-    document.getElementById('status-bar').innerHTML = '<span style="color:var(--rust);">⚠ 画面上部にAnthropicのAPIキーを入力してください</span>';
-    return;
-  }
-  const activeTab = document.querySelector('.tab-btn.active').dataset.tab;
+  if (!requireApiKey(statusBar)) return;
+
+  const activeTab = document.querySelector('#mode-oa .tab-btn.active').dataset.tab;
   const rejectionText = document.getElementById('rejection-text').value.trim();
   const inventionSummary = (activeTab === 'text'
     ? document.getElementById('invention-summary')
@@ -769,102 +1040,56 @@ btn.addEventListener('click', async () => {
   btn.classList.add('loading');
   btn.disabled = true;
   outputBox.textContent = '';
-  outputBox.classList.remove('streaming-cursor');
-  statusBar.innerHTML = '<span>▶ STEP 1 / 3　— 文書番号を抽出中...</span>';
 
-  const stylePrompt = {
-    standard: '正式な意見書形式で、論理的かつ丁寧に反論してください。',
-    aggressive: '引用発明との差異を最大限に強調し、積極的に反論する意見書を作成してください。',
-    amendment: '意見書に加え、クレーム補正案（第1案・第2案）も提案してください。'
+  const styleInstruction = {
+    robust: `補正案は「主位案」（権利範囲をできる限り維持しつつ拒絶理由を解消する案）と「予備案」（確実に拒絶理由を解消する、より限定した案）の2段構えで提案してください。
+主位案が認められなかった場合に予備案へ移行する戦略も記載してください。`,
+    single: `拒絶理由を解消しつつ権利範囲の減縮を最小限に抑えた補正案を1案、提案してください。`,
+    'opinion-only': `補正は行わず、現請求項のままで拒絶理由の解消を主張する意見書を作成してください。
+反論の根拠を最大限に強化し、引用文献の認定の誤り・論理付けの欠如・阻害要因・予測できない顕著な効果などあらゆる観点から論証してください。`
   }[style];
 
-  // ── ヘルパー: リトライ付きfetch ──────────────────────────────
-  async function fetchWithRetry(body, onStatus, maxRetries = 4) {
-    for (let attempt = 1; attempt <= maxRetries; attempt++) {
-      const res = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': userApiKey,
-          'anthropic-version': '2023-06-01',
-          'anthropic-dangerous-direct-browser-access': 'true'
-        },
-        body: JSON.stringify(body)
-      });
-      if (res.ok) return res.json();
-      const errText = await res.text();
-      if (res.status === 529 || res.status === 503 || res.status === 502 || res.status === 500) {
-        if (attempt < maxRetries) {
-          const wait = attempt * 8;
-          if (onStatus) onStatus(`⚠️ サーバー混雑中 — ${wait}秒後に再試行 (${attempt}/${maxRetries})...`);
-          await new Promise(r => setTimeout(r, wait * 1000));
-          continue;
-        }
-      }
-      throw new Error(`API ${res.status}: ${errText}`);
-    }
-  }
-
-  // ── ヘルパー: Anthropic API呼び出し ──────────────────────────
-  async function callClaude({ system, messages, tools, max_tokens = 2000, onStatus, model = 'claude-sonnet-4-6' }) {
-    const body = { model, max_tokens, system, messages };
-    if (tools) body.tools = tools;
-    return fetchWithRetry(body, onStatus);
-  }
-
-  // ── ヘルパー: web_search付きAPI（単一呼び出し）────────────────
-  async function callClaudeWithSearch({ system, userContent, max_tokens = 4000, onStatus }) {
-    if (onStatus) onStatus('🔍 Google Patentsで文献を検索中...');
-    const body = {
-      model: 'claude-sonnet-4-6',
-      max_tokens,
-      system,
-      messages: [{ role: 'user', content: userContent }],
-      tools: [{ type: 'web_search_20250305', name: 'web_search' }]
-    };
-    const data = await fetchWithRetry(body, onStatus);
-    return data.content.filter(b => b.type === 'text').map(b => b.text).join('');
-  }
+  const onStatus = (msg) => { statusBar.innerHTML = `<span>${msg}</span>`; };
 
   try {
     // ─────────────────────────────────────────────
-    // STEP 1: 出願番号・引用文献番号を抽出
+    // STEP 1: 書誌情報・引用文献番号を抽出（Haiku）
     // ─────────────────────────────────────────────
+    setStep(1, '書誌情報を抽出中...');
+
     const extractUserContent = [];
+    const extractInstruction = `拒絶理由通知書から、以下の情報をJSON形式のみで返してください（説明不要）：
+{"application_number": "特願XXXX-XXXXXX", "cited_refs": ["特開XXXX-XXXXXX", ...], "rejection_types": ["29条2項", ...], "rejected_claims": ["請求項1", ...]}`;
     if (activeTab === 'pdf' && pdfBase64) {
       extractUserContent.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdfBase64 } });
-      extractUserContent.push({ type: 'text', text: '上記の拒絶理由通知書から、以下の情報をJSON形式のみで返してください（説明不要）：\n{"application_number": "特願XXXX-XXXXXX", "cited_refs": ["特開XXXX-XXXXXX", ...], "rejection_types": ["29条2項", ...]}' });
+      extractUserContent.push({ type: 'text', text: '上記の' + extractInstruction });
     } else {
-      extractUserContent.push({ type: 'text', text: `以下の拒絶理由通知書から、以下の情報をJSON形式のみで返してください（説明不要）：\n{"application_number": "特願XXXX-XXXXXX", "cited_refs": ["特開XXXX-XXXXXX", ...], "rejection_types": ["29条2項", ...]}\n\n【拒絶理由通知書】\n${rejectionText}` });
+      extractUserContent.push({ type: 'text', text: `以下の${extractInstruction}\n\n【拒絶理由通知書】\n${rejectionText}` });
     }
 
-    const extractData = await callClaude({
+    const extractRaw = await callClaude({
+      model: MODELS.extract,
       system: 'ユーザーの指示に従い、JSON形式のみで返答してください。マークダウン不要。',
       messages: [{ role: 'user', content: extractUserContent }],
       max_tokens: 500,
-      model: 'claude-haiku-4-5-20251001',
-      onStatus: (msg) => { statusBar.innerHTML = `<span>${msg}</span>`; }
+      onStatus
     });
 
-    let extracted = { application_number: '', cited_refs: [], rejection_types: [] };
+    let extracted = { application_number: '', cited_refs: [], rejection_types: [], rejected_claims: [] };
     try {
-      const raw = extractData.content.filter(b => b.type === 'text').map(b => b.text).join('');
-      const jsonStr = raw.replace(/```json|```/g, '').trim();
-      extracted = JSON.parse(jsonStr);
+      extracted = JSON.parse(extractRaw.replace(/```json|```/g, '').trim());
     } catch (e) { /* パース失敗は無視して続行 */ }
 
     // ─────────────────────────────────────────────
-    // STEP 2: 引用文献を取得（モードで分岐）
+    // STEP 2: 引用文献を取得（Sonnet + web_search / 手動PDF）
     // ─────────────────────────────────────────────
-    statusBar.innerHTML = `<span>▶ STEP 2 / 3　— 特許文献を取得中...</span>`;
+    setStep(2, '引用文献を取得中...');
 
     let fetchedDocs = '';
-    let refDocContents = []; // PDFアップロードモード用
+    let refDocContents = [];
 
     if (fetchMode === 'upload' && refFiles.length > 0) {
-      // ── 手動アップロードモード: PDFをそのままClaudeに渡す ──
-      statusBar.innerHTML = `<span>▶ STEP 2 / 3　— アップロード済み文献を読み込み中 (${refFiles.length}件)...</span>`;
-      // PDFドキュメントとしてSTEP3に直接渡すためリストに格納
+      setStep(2, `アップロード済み文献を読み込み中 (${refFiles.length}件)...`);
       refDocContents = refFiles.map(f => ({
         type: 'document',
         source: { type: 'base64', media_type: 'application/pdf', data: f.base64 },
@@ -873,121 +1098,382 @@ btn.addEventListener('click', async () => {
       fetchedDocs = `手動アップロードされた引用文献 ${refFiles.length} 件を直接参照してください。`;
 
     } else if (fetchMode === 'auto') {
-      // ── 自動取得モード: web_searchでGoogle Patentsから取得 ──
-      const allRefs = extracted.cited_refs || [];
+      const allRefs = (extracted.cited_refs || []).slice();
       if (extracted.application_number) allRefs.unshift(`本願: ${extracted.application_number}`);
 
       if (allRefs.length > 0) {
         const refList = allRefs.join(', ');
-        const fetchSystem = `あなたは特許調査AIです。web_searchを使って特許文献の内容を取得してください。
+        try {
+          fetchedDocs = await callClaude({
+            model: MODELS.search,
+            system: `あなたは特許調査AIです。web_searchを使って特許文献の内容を取得してください。
 検索はGoogle Patents（patents.google.com）を使ってください。
 日本特許番号「特開XXXX-XXXXXX」は「JP XXXXXXXXA」形式でも検索できます。
-各文献について、発明の名称、出願人、特許請求の範囲（請求項1）、発明の詳細な説明の要点を取得してください。
-最終的に取得できた情報をすべて日本語でまとめてください。`;
-
-        const fetchUserContent = [{ type: 'text', text: `以下の特許文献の内容をweb_searchで取得してまとめてください：${refList}
-
-各文献についてGoogle Patentsで検索し、発明の名称・請求項・技術的特徴を取得してください。` }];
-
-        try {
-          fetchedDocs = await callClaudeWithSearch({
-            system: fetchSystem,
-            userContent: fetchUserContent,
-            max_tokens: 3000,
-            onStatus: (msg) => { statusBar.innerHTML = `<span>${msg}</span>`; }
+各文献について、発明の名称、出願人、特許請求の範囲（請求項1）、発明の詳細な説明の要点（特に拒絶理由に関係しそうな開示内容）を取得してください。
+取得できた情報をすべて日本語でまとめてください。取得できなかった文献は「取得不可」と明記してください。`,
+            messages: [{ role: 'user', content: [{ type: 'text', text: `以下の特許文献の内容をweb_searchで取得してまとめてください：${refList}\n\n各文献についてGoogle Patentsで検索し、発明の名称・請求項・技術的特徴・実施形態の要点を取得してください。` }] }],
+            tools: [{ type: 'web_search_20250305', name: 'web_search' }],
+            max_tokens: 4000,
+            onStatus
           });
         } catch (e) {
-          fetchedDocs = '（文献の自動取得に失敗しました。入力内容のみで意見書を生成します）';
+          fetchedDocs = '（文献の自動取得に失敗しました。入力内容のみで応答書面を生成します）';
         }
       }
     }
 
+    // ── 共通素材（STEP 3〜5 で使い回す）──────────────────
+    const buildMaterials = () => {
+      const parts = [];
+      if (activeTab === 'text') parts.push('【拒絶理由通知書】\n' + rejectionText);
+      if (inventionSummary) parts.push('【本願の請求項・明細書の記載】\n' + inventionSummary);
+      if (fetchedDocs && !(fetchMode === 'upload' && refDocContents.length > 0)) parts.push('【取得した引用文献の内容】\n' + fetchedDocs);
+      if (activeTab === 'text' && selectedTypes.length > 0) {
+        parts.push('【ユーザーが指定した拒絶理由の種類】\n' + selectedTypes.map(t => typeLabels[t]).join('、'));
+      }
+      return parts.join('\n\n');
+    };
+
+    const buildDocsContent = (leadText) => {
+      const content = [];
+      if (activeTab === 'pdf' && pdfBase64) {
+        content.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdfBase64 } });
+      }
+      refDocContents.forEach(doc => content.push(doc));
+      let intro = '';
+      if (activeTab === 'pdf' && pdfBase64) {
+        intro = refDocContents.length > 0
+          ? '最初のドキュメントが拒絶理由通知書、続くドキュメントが引用文献です。\n\n'
+          : '上記ドキュメントは拒絶理由通知書です。\n\n';
+      } else if (refDocContents.length > 0) {
+        intro = '上記ドキュメントは引用文献です。\n\n';
+      }
+      content.push({ type: 'text', text: intro + leadText });
+      return content;
+    };
+
     // ─────────────────────────────────────────────
-    // STEP 3: 意見書生成
+    // STEP 3: 応答書面の起案（Opus）
     // ─────────────────────────────────────────────
-    statusBar.innerHTML = `<span>▶ STEP 3 / 3　— 意見書を生成中...</span>`;
+    setStep(3, '応答書面を起案中...（Opusによる詳細分析）');
 
-    const opinionSystem = `あなたは日本の特許実務に精通した弁理士AIアシスタントです。
-提供された情報（拒絶理由通知書・本願明細書・引用文献の内容）を詳細に分析し、説得力のある意見書を作成してください。
+    const draftSystem = `あなたは日本の特許実務に精通したベテラン弁理士です。特許・実用新案審査基準に沿って、拒絶理由通知に対する応答書面を作成してください。
 
-意見書の形式：
-1. 意見書の冒頭（特許庁長官宛、件名、出願番号欄）
-2. 意見の内容
-   ・拒絶理由の要点の整理
-   ・引用文献との具体的な相違点の指摘（引用文献の内容を参照しながら）
-   ・本願発明の技術的特徴・効果の説明
-   ・各拒絶理由に対する反論
-3. 結論
+必ず以下の構成で作成すること：
 
-${stylePrompt}
-引用文献の具体的な記載内容と本願発明の相違点を明確に指摘してください。
-専門的かつ実務的な文体で記載してください。
-「#」「##」「*」「**」などのマークダウン記号は一切使用しないでください。見出しは「一．」「（一）」などの日本語形式で表現してください。`;
+第一部　拒絶理由の分析
+　・各拒絶理由の要点整理（条文・対象請求項・引用文献の対応関係）
+　・引用文献の開示内容の認定（記載箇所を特定しつつ）
+　・本願発明と各引用発明との一致点・相違点の対比（構成要件ごとに丁寧に）
 
-    const opinionUserContent = [];
+第二部　対応方針
+　・各拒絶理由に対する反論可能性の評価（強い反論／弱い反論を区別）
+　・補正の要否と補正方針（新規事項の追加禁止＝17条の2第3項、シフト補正禁止＝17条の2第4項、最後の拒絶理由の場合の補正制限＝17条の2第5項に留意）
 
-    if (activeTab === 'pdf' && pdfBase64) {
-      opinionUserContent.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdfBase64 } });
-    }
-    // 手動アップロードされた引用文献PDFを追加
-    if (fetchMode === 'upload' && refDocContents.length > 0) {
-      refDocContents.forEach(doc => opinionUserContent.push(doc));
-      const uploadIntro = activeTab === 'pdf'
-        ? '最初のドキュメントが拒絶理由通知書、続くドキュメントが引用文献です。'
-        : '【拒絶理由通知書】\n' + rejectionText + '\n\n続くドキュメントが引用文献です。';
-      const uploadSummary = inventionSummary ? '\n\n【出願発明の概要】\n' + inventionSummary : '';
-      opinionUserContent.push({ type: 'text', text: uploadIntro + uploadSummary + '\n\n引用文献の具体的な記載内容と本願発明の相違点を明確に指摘した意見書を作成してください。' });
-    } else {
-      const baseIntro = activeTab === 'pdf'
-        ? '上記は拒絶理由通知書です。'
-        : '【拒絶理由通知書】\n' + rejectionText;
-      const baseSummary = inventionSummary ? '\n\n【出願発明の概要】\n' + inventionSummary : '';
-      const baseDocs = fetchedDocs ? '\n\n【取得した特許文献の内容】\n' + fetchedDocs : '';
-      opinionUserContent.push({ type: 'text', text: baseIntro + baseSummary + baseDocs + '\n\nこれらの情報をすべて踏まえて意見書を作成してください。' });
-    }
+第三部　手続補正書案（補正する場合）
+　・補正後の特許請求の範囲（全文・下線等は不要だが変更点を明示）
+　・各補正の根拠となる明細書等の記載箇所（新規事項でないことの説明）
 
-    const opinionData = await callClaude({
-      system: opinionSystem,
-      messages: [{ role: 'user', content: opinionUserContent }],
-      max_tokens: 8192,
-      model: 'claude-opus-4-7',
-      onStatus: (msg) => { statusBar.innerHTML = `<span>${msg}</span>`; }
+第四部　意見書
+　・正式な意見書形式（宛先：特許庁審査官殿、事件の表示、意見の内容）
+　・補正後の発明（補正しない場合は本願発明）が各拒絶理由を解消することの具体的論証
+　・進歩性（29条2項）に対しては：①引用文献の組合せの動機付けの不存在、②阻害要因の存在、③本願発明の有利な効果（引用発明からは予測できない顕著な効果）、④後知恵（ハインドサイト）の指摘、の観点から多面的に論証
+　・新規性（29条1項）に対しては：引用文献に開示されていない構成要件の特定
+　・記載要件（36条）に対しては：該当記載の明確化・サポートの根拠の指摘
+　・拡大先願・先願（29条の2、39条）に対しては：発明の同一性の否定
+
+${styleInstruction}
+
+留意事項：
+・引用文献の内容が不足している場合は推測で断定せず、「引用文献の記載を確認の上」等の注記を付すこと
+・審査官が再反論しにくい、証拠と論理に基づいた記述を心がけること
+・専門的かつ実務的な文体で記載すること
+・「#」「##」「*」「**」などのマークダウン記号は一切使用しないこと。見出しは「第一部」「一．」「（一）」「（１）」などの日本語形式で表現すること`;
+
+    const draftText = await callClaude({
+      model: MODELS.draft,
+      system: draftSystem,
+      messages: [{ role: 'user', content: buildDocsContent(buildMaterials() + '\n\n以上の情報をすべて踏まえ、指定の構成で応答書面（分析・対応方針・補正案・意見書）を作成してください。') }],
+      max_tokens: 16000,
+      onStatus
     });
 
-    const fullText = opinionData.content.filter(b => b.type === 'text').map(b => b.text).join('');
-    outputBox.textContent = fullText;
+    // ─────────────────────────────────────────────
+    // STEP 4: 審査官シミュレーション（Opus・敵対的レビュー）
+    // ─────────────────────────────────────────────
+    setStep(4, '審査官シミュレーション中...（弱点を洗い出し）');
+
+    const examinerSystem = `あなたは日本国特許庁の経験豊富かつ厳格な審査官です。出願人から提出された応答書面（補正案・意見書）を審査し、拒絶理由が本当に解消されるかを厳しく判断してください。
+
+以下の観点から、見逃しなく指摘してください：
+一．各反論の弱点：論理の飛躍、根拠不足、引用文献の記載の見落とし、審査官として再反論できるポイント
+二．補正案の適法性：新規事項の追加（17条の2第3項違反）のおそれ、補正により新たに生じる明確性違反（36条6項2号）や サポート要件違反（36条6項1号）のおそれ
+三．残存する拒絶理由：補正後もなお維持できる拒絶理由と、その論理
+四．新たに通知しうる拒絶理由
+五．総合判定：この応答で特許査定に至る見込み（高／中／低）と、最も危険な弱点トップ3
+
+辛口で、審査官が実際に書く拒絶理由通知・拒絶査定を想定して具体的に指摘してください。マークダウン記号は使わないでください。`;
+
+    const critiqueText = await callClaude({
+      model: MODELS.draft,
+      system: examinerSystem,
+      messages: [{ role: 'user', content: buildDocsContent(buildMaterials() + '\n\n【出願人が提出しようとしている応答書面案】\n' + draftText + '\n\n上記の応答書面案を審査官の立場で厳格に審査し、弱点をすべて指摘してください。') }],
+      max_tokens: 4000,
+      onStatus
+    });
+
+    // ─────────────────────────────────────────────
+    // STEP 5: 弱点を解消した最終版を作成（Opus）
+    // ─────────────────────────────────────────────
+    setStep(5, '最終版を作成中...（指摘された弱点を解消）');
+
+    const finalSystem = draftSystem + `
+
+【重要】今回は最終化の工程です。先に作成した応答書面案に対して、審査官視点でのレビューによる弱点の指摘があります。
+・指摘された弱点にはすべて対処してください（論証の補強、補正案の修正、危険な主張の削除・トーンダウン）
+・対処した結果を反映した完成版の応答書面を、指定の構成（第一部〜第四部）で全文出力してください
+・末尾に「第五部　審査官指摘への対応状況」として、指摘された主要な弱点と、それをどう解消したかを簡潔に列挙してください`;
+
+    const finalText = await callClaude({
+      model: MODELS.draft,
+      system: finalSystem,
+      messages: [{ role: 'user', content: buildDocsContent(
+        buildMaterials()
+        + '\n\n【応答書面の初稿】\n' + draftText
+        + '\n\n【審査官視点でのレビュー（弱点の指摘）】\n' + critiqueText
+        + '\n\n指摘された弱点をすべて解消した最終版の応答書面を作成してください。') }],
+      max_tokens: 16000,
+      onStatus
+    });
+
+    outputBox.textContent = finalText;
     outputBox.scrollTop = 0;
-    statusBar.innerHTML = `<span>✓ 生成完了</span>　${fullText.length.toLocaleString()} 文字　（引用文献 ${(extracted.cited_refs || []).length} 件取得）`;
+    document.getElementById('step-tracker').querySelectorAll('.step-dot').forEach(d => { d.classList.remove('active'); d.classList.add('done'); });
+    statusBar.innerHTML = `<span>✓ 生成完了</span>　${finalText.length.toLocaleString()} 文字　（引用文献 ${(extracted.cited_refs || []).length} 件／審査官シミュレーション済み）`;
 
   } catch (err) {
     outputBox.textContent = `エラーが発生しました：${err.message}`;
     statusBar.innerHTML = '';
+    document.getElementById('step-tracker').style.display = 'none';
   } finally {
     btn.classList.remove('loading');
     btn.disabled = false;
   }
 });
 
-// Copy
+// Copy / Download（中間対応）
 document.getElementById('btn-copy').addEventListener('click', () => {
-  const text = outputBox.textContent;
-  if (!text) return;
-  navigator.clipboard.writeText(text).then(() => {
-    const btn = document.getElementById('btn-copy');
-    btn.textContent = '✓ コピーしました';
-    setTimeout(() => btn.textContent = '📋 コピー', 2000);
-  });
+  copyText(outputBox.textContent, document.getElementById('btn-copy'));
+});
+document.getElementById('btn-download').addEventListener('click', () => {
+  downloadText(outputBox.textContent, `応答書面_${new Date().toISOString().slice(0,10)}.txt`);
 });
 
-// Download
-document.getElementById('btn-download').addEventListener('click', () => {
-  const text = outputBox.textContent;
+function copyText(text, btnEl) {
+  if (!text) return;
+  navigator.clipboard.writeText(text).then(() => {
+    const orig = btnEl.textContent;
+    btnEl.textContent = '✓ コピーしました';
+    setTimeout(() => btnEl.textContent = orig, 2000);
+  });
+}
+
+function downloadText(text, filename) {
   if (!text) return;
   const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `意見書_${new Date().toISOString().slice(0,10)}.txt`;
+  a.download = filename;
   a.click();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  明細書作成モード（ヒアリング → 明細書生成）
+// ═══════════════════════════════════════════════════════════
+const chatBox = document.getElementById('chat-box');
+const chatInput = document.getElementById('chat-input');
+const btnSend = document.getElementById('btn-send');
+const btnSpecGenerate = document.getElementById('btn-spec-generate');
+const specStatusBar = document.getElementById('spec-status-bar');
+const specOutputBox = document.getElementById('spec-output-box');
+
+let specMessages = [];   // {role, content} — APIに渡す対話履歴
+let interviewStarted = false;
+
+const FIRST_QUESTION = `こんにちは。特許明細書の作成をお手伝いします。これからいくつか質問をしますので、わかる範囲でお答えください。
+
+まず最初の質問です。
+
+【質問①】今回の発明は、一言でいうとどのようなものですか？
+（例：「洗濯物を自動でたたむ装置」「通信量を削減するデータ圧縮方法」など、大まかで構いません）`;
+
+const INTERVIEW_TOPICS = ['overview', 'background', 'problem', 'solution', 'effect', 'embodiment', 'variation'];
+
+const interviewSystem = `あなたは特許明細書作成の専門家である弁理士です。発明者へのヒアリング（発明インタビュー）を行っています。
+
+進め方のルール：
+・一度に質問するのは1〜2個まで。質問には【質問②】のような番号を付ける
+・以下の項目を順に把握する：
+  (1) 発明の概要と名称
+  (2) 技術分野と背景技術（従来はどうしていたか、公知の類似技術）
+  (3) 従来技術の問題点＝発明が解決しようとする課題
+  (4) 課題を解決するための構成（発明のポイント。何をどうしたら解決できたのか、具体的な構造・手順・条件）
+  (5) 発明の効果（従来技術と比べて何がどう良くなるか）
+  (6) 具体的な実施形態（寸法・材料・数値例・処理フロー・使用場面など、できるだけ具体的に）
+  (7) 変形例・バリエーション（他の実現方法、置き換え可能な要素）
+・発明者は特許の素人かもしれないので、専門用語をかみ砕き、例を添えて答えやすく質問する
+・回答が曖昧・不足している場合は掘り下げの質問をする。ただししつこくしすぎない（1トピックにつき掘り下げは1回まで）
+・回答を得るたびに、把握できた内容を1〜2行で要約してから次の質問に進む
+・(1)〜(6)まで一通り把握できたら、回答の冒頭に必ず「【ヒアリング完了】」と書き、「十分な情報が集まりました。『明細書を生成する』ボタンを押してください。追加情報があれば続けて入力いただくこともできます」と伝える
+・マークダウン記号（#、*、**）は使わない`;
+
+function initInterview() {
+  if (interviewStarted) return;
+  interviewStarted = true;
+  specMessages.push({ role: 'assistant', content: FIRST_QUESTION });
+  appendChatMsg('assistant', FIRST_QUESTION);
+}
+
+function appendChatMsg(role, text) {
+  const div = document.createElement('div');
+  div.className = 'chat-msg ' + role;
+  div.textContent = text;
+  chatBox.appendChild(div);
+  chatBox.scrollTop = chatBox.scrollHeight;
+  return div;
+}
+
+function updateTopicChips() {
+  // ユーザーの回答数に応じてトピックチップを進捗表示（目安）
+  const answered = specMessages.filter(m => m.role === 'user').length;
+  document.querySelectorAll('.topic-chip').forEach((chip, i) => {
+    chip.classList.toggle('covered', i < Math.min(answered, INTERVIEW_TOPICS.length));
+  });
+}
+
+async function sendChatMessage() {
+  const text = chatInput.value.trim();
+  if (!text) return;
+  if (!requireApiKey(specStatusBar)) return;
+
+  chatInput.value = '';
+  btnSend.disabled = true;
+  specMessages.push({ role: 'user', content: text });
+  appendChatMsg('user', text);
+  updateTopicChips();
+
+  const thinkingEl = appendChatMsg('thinking', '… 考え中');
+
+  try {
+    const reply = await callClaude({
+      model: MODELS.chat,
+      system: interviewSystem,
+      messages: specMessages,
+      max_tokens: 1500,
+      onStatus: (msg) => { specStatusBar.innerHTML = `<span>${msg}</span>`; }
+    });
+    thinkingEl.remove();
+    specMessages.push({ role: 'assistant', content: reply });
+    appendChatMsg('assistant', reply);
+    specStatusBar.innerHTML = '';
+
+    // ヒアリング完了 or 回答3件以上で生成ボタンを有効化
+    const answeredCount = specMessages.filter(m => m.role === 'user').length;
+    if (reply.includes('【ヒアリング完了】') || answeredCount >= 3) {
+      btnSpecGenerate.disabled = false;
+    }
+    if (reply.includes('【ヒアリング完了】')) {
+      document.querySelectorAll('.topic-chip').forEach(chip => chip.classList.add('covered'));
+    }
+  } catch (err) {
+    thinkingEl.remove();
+    appendChatMsg('assistant', `エラーが発生しました：${err.message}`);
+  } finally {
+    btnSend.disabled = false;
+  }
+}
+
+btnSend.addEventListener('click', sendChatMessage);
+chatInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    sendChatMessage();
+  }
+});
+
+// ── 明細書生成（Opus）──────────────────────────────
+btnSpecGenerate.addEventListener('click', async () => {
+  if (!requireApiKey(specStatusBar)) return;
+
+  btnSpecGenerate.classList.add('loading');
+  btnSpecGenerate.disabled = true;
+  specOutputBox.textContent = '';
+  specStatusBar.innerHTML = '<span>▶ 明細書を生成中...（数分かかる場合があります）</span>';
+
+  const transcript = specMessages
+    .map(m => (m.role === 'user' ? '発明者：' : '弁理士：') + m.content)
+    .join('\n\n');
+
+  const specSystem = `あなたは日本の特許実務に精通したベテラン弁理士です。発明者へのヒアリング記録に基づき、特許庁に出願可能な水準の出願書類一式を作成してください。
+
+必ず以下の構成・様式で作成すること：
+
+【書類名】特許請求の範囲
+　・請求項1は独立項として、課題を解決できる範囲でできる限り広く記載する
+　・従属項（請求項2以降）で段階的に限定し、中間対応時の補正の受け皿を用意する
+　・可能であれば、カテゴリ展開（装置／方法／プログラム等）も検討して複数カテゴリの独立項を立てる
+
+【書類名】明細書
+【発明の名称】
+【技術分野】
+【背景技術】
+【先行技術文献】（ヒアリングで具体的な文献が出ていない場合は【特許文献１】を仮置きし、確認事項に含める）
+【発明が解決しようとする課題】
+【課題を解決するための手段】（請求項の記載に対応させる）
+【発明の効果】
+【図面の簡単な説明】（内容に適した図を提案する。【図１】…の形式）
+【発明を実施するための形態】
+　・実施可能要件（36条4項1号）とサポート要件（36条6項1号）を満たす詳細度で記載する
+　・構成要素には符号（10、12、20…）を付し、図面を参照する体裁で説明する
+　・ヒアリングで得た具体例・数値・材料を活かす
+　・変形例も記載し、請求項の広さをサポートする
+【符号の説明】
+
+【書類名】要約書
+【課題】【解決手段】（合計400字以内）【選択図】
+
+様式の留意事項：
+・明細書の各段落には【０００１】【０００２】…の段落番号（全角数字4桁）を付す
+・マークダウン記号（#、*、**）は一切使用しない
+・ヒアリングで不足している情報は、当業者の技術常識の範囲で合理的に補完してよい。ただし補完・仮置きした箇所は、書類の末尾に「※出願前の確認事項」として必ずリストアップすること`;
+
+  try {
+    const specText = await callClaude({
+      model: MODELS.draft,
+      system: specSystem,
+      messages: [{ role: 'user', content: [{ type: 'text', text: '【発明ヒアリング記録】\n\n' + transcript + '\n\n以上のヒアリング記録に基づき、特許請求の範囲・明細書・要約書の一式を作成してください。' }] }],
+      max_tokens: 16000,
+      onStatus: (msg) => { specStatusBar.innerHTML = `<span>${msg}</span>`; }
+    });
+
+    specOutputBox.textContent = specText;
+    specOutputBox.scrollTop = 0;
+    specStatusBar.innerHTML = `<span>✓ 生成完了</span>　${specText.length.toLocaleString()} 文字`;
+  } catch (err) {
+    specOutputBox.textContent = `エラーが発生しました：${err.message}`;
+    specStatusBar.innerHTML = '';
+  } finally {
+    btnSpecGenerate.classList.remove('loading');
+    btnSpecGenerate.disabled = false;
+  }
+});
+
+// Copy / Download（明細書）
+document.getElementById('btn-spec-copy').addEventListener('click', () => {
+  copyText(specOutputBox.textContent, document.getElementById('btn-spec-copy'));
+});
+document.getElementById('btn-spec-download').addEventListener('click', () => {
+  downloadText(specOutputBox.textContent, `明細書_${new Date().toISOString().slice(0,10)}.txt`);
 });
 </script>
 </body>
